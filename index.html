@@ -209,9 +209,9 @@ async function addInspirationRecipe(i){
  const source=m.strSource||'';
  const exists=recipes.some(r=>(source&&r.sourceUrl===source)||String(r.name||'').trim().toLowerCase()===String(m.strMeal||'').trim().toLowerCase());
  if(exists){alert('Dieses Rezept ist bereits in deiner Sammlung (oder hat denselben Namen).');return}
- const ingredients=mealIngredients(m),steps=mealSteps(m);
+  const ingredients=mealIngredients(m),steps=mealSteps(m),recipeId=crypto.randomUUID();
  recipes.push({
-  id:crypto.randomUUID(),created:Date.now(),favorite:false,name:m.strMeal||'Inspiration-Rezept',
+   id:recipeId,created:Date.now(),favorite:false,name:m.strMeal||'Inspiration-Rezept',
   device:/dutch\s*oven|dutchoven|dopf/i.test((m.strMeal||'')+' '+(m._query||''))?'Dutch Oven':'Grill',type:['Fleisch','Fisch','Beilage','Gemüse','Brot','Soße / Rub','Dessert','Sonstiges'].includes(m.strCategory)?m.strCategory:'Fleisch',
   time:m.total_time_minutes?m.total_time_minutes+' Minuten':'',servings:m.servings||'',temp:'',difficulty:m.difficulty||'Nicht angegeben',ingredients,steps,
   wood:'',core:'',pot:'',coalTop:'',coalBottom:'',equipment:'',
@@ -219,8 +219,9 @@ async function addInspirationRecipe(i){
   imageSearch:m.strMeal||'',imageData:'',imageUrl:m.strMealThumb||'',
   sourceUrl:source,sourceName:m._provider==='brave'?'Brave · '+(m._source||'Web'):m._provider==='cooklang'?'Cooklang Federation':('TheMealDB'+(m.strArea?' · '+m.strArea:''))
  });
- save();render();
- alert('Rezept als Entwurf übernommen. Bitte Garzeit, Temperatur und Mengen prüfen bzw. ergänzen.');
+  save();render();
+  $('inspirationCancelBtn').click();
+  openDetail(recipeId);
 }
 $('inspirationGo').onclick=searchInspiration;
 $('inspirationCancelBtn').onclick=()=>{const controller=inspirationSearchController;inspirationSearchController=null;if(controller)controller.abort();inspirationCache=[];$('inspirationResults').innerHTML='';$('inspirationStatus').textContent='Gib einen Suchbegriff ein, um Rezepte zu entdecken.';$('inspirationMoreBtn').classList.add('hidden');$('inspirationCancelBtn').classList.add('hidden')};
