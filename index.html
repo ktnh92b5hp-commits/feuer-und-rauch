@@ -163,6 +163,15 @@ function inspirationRecipeFields(meal){
   const temp=tempMatch?tempMatch[0].match(/\d{2,3}\s*(?:°\s*(?:c|celsius|f|fahrenheit)|grad(?:\s*(?:celsius|fahrenheit))?)/i)[0].replace(/\s+/g,' '):'';
  return {type,meatType,time,servings,temp};
 }
+function inspirationRecipeDevice(meal){
+ const text=cleanRecipeText([meal.strMeal,meal._query,meal.strCategory,meal.strSummary,mealIngredients(meal),mealSteps(meal)].filter(Boolean).join('\n'));
+ const norm=text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ if(/\bdutch\s*oven\b|\bdutchoven\b|\bdopf\b|\bfeuertopf\b|\bdutch pot\b|briketts?[^\n]{0,40}(?:deckel|oben|unten)/i.test(norm))return 'Dutch Oven';
+ if(/\bsmoker\b|\bsmoken\b|\bsmoked\b|\bsmoking\b|\brauchern\b|\braucherofen\b|\boffset smoker\b|\bpellet smoker\b/i.test(norm))return 'Smoker';
+ if(/\bkessel\b|\bgulaschkanone\b|\bgulaschkessel\b|\bkesselgulasch\b/i.test(norm))return 'Kessel';
+ if(/\bgrill\w*\b|\bbarbecue\b|\bbarbeque\b|\bbbq\b|\bgrilled\b|\bgrilling\b/i.test(norm))return 'Grill';
+ return 'Sonstiges';
+}
 function recipeStepItems(meal){let text=cleanRecipeText(mealSteps(meal));if(!text)return[];text=text.replace(/(?:^|\s)(\d{1,2})[.)]\s+/g,'\n$1. ');return text.split(/\n+/).map(step=>cleanRecipeText(step).replace(/^(?:\d{1,2}[.)]\s*|[-•]\s*)/,'').trim()).filter(Boolean)}
 function cooklangMeals(rows){return (rows||[]).map(r=>({_provider:'cooklang',_cooklangId:r.id,_loaded:false,strMeal:r.title||'Rezept',strMealThumb:r.image_url||'',strCategory:Array.isArray(r.tags)?r.tags.join(', '):'',strArea:r.locale||'',strSource:r.source_url||'',strSummary:r.summary||'',cooklangTags:r.tags||[]}))}
 function renderInspirationCards(items,append=false){
@@ -238,7 +247,7 @@ async function addInspirationRecipe(i){
   const ingredients=mealIngredients(m),steps=mealSteps(m),recipeId=crypto.randomUUID(),fields=inspirationRecipeFields(m);
  recipes.push({
    id:recipeId,created:Date.now(),favorite:false,name:m.strMeal||'Inspiration-Rezept',
-   device:/dutch\s*oven|dutchoven|dopf/i.test((m.strMeal||'')+' '+(m._query||''))?'Dutch Oven':'Grill',type:fields.type,meatType:fields.meatType,
+    device:inspirationRecipeDevice(m),type:fields.type,meatType:fields.meatType,
    time:fields.time,servings:fields.servings,temp:fields.temp,difficulty:m.difficulty||'Nicht angegeben',ingredients,steps,
   wood:'',core:'',pot:'',coalTop:'',coalBottom:'',equipment:'',
   notes:'Als Rezeptentwurf aus der Rezept-Inspiration übernommen. Bitte Mengen, Garzeiten und Temperaturen prüfen.',
