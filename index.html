@@ -19,7 +19,7 @@ form,.panel{background:var(--panel);border:1px solid var(--line);border-radius:1
 .inspiration-card p{font-size:12px;color:var(--muted);margin:0 0 8px;line-height:1.4}
 .inspiration-actions{display:flex;gap:7px;flex-wrap:wrap}
 .inspiration-detail{grid-column:1/-1;background:#201d1a;border:1px solid var(--line);border-radius:12px;padding:12px}
-.inspiration-detail h4{color:#ffad70;margin:10px 0 5px}
+.inspiration-detail h4{color:#ffad70;margin:10px 0 7px}.inspiration-recipe-image{width:100%;max-height:250px;object-fit:cover;border-radius:10px;margin-bottom:10px}.inspiration-recipe-meta{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}.inspiration-recipe-meta span{border:1px solid var(--line);border-radius:20px;padding:4px 9px;color:var(--muted);font-size:12px}.inspiration-recipe-section{margin:12px 0}.inspiration-recipe-section ul,.inspiration-recipe-section ol{padding-left:22px;margin:0}.inspiration-recipe-section li{padding:3px 0;line-height:1.55}.inspiration-recipe-summary{color:var(--muted);line-height:1.55}
 .image-fallback{display:flex;align-items:center;justify-content:center;width:100%;min-height:190px;padding:14px;border-radius:10px;background:linear-gradient(135deg,#3a2a20,#201d1a);color:#e4c6ae;text-align:center;font-size:13px}
 @media(max-width:380px){.inspiration-card{grid-template-columns:82px minmax(0,1fr)}.inspiration-card img,.inspiration-placeholder{width:82px;height:92px}}
 @media(min-width:560px){.tiles{grid-template-columns:repeat(3,1fr)}}
@@ -136,6 +136,8 @@ function mealSteps(meal){
  text=text.replace(/#([^{}\n]+)\{[^}]*\}/g,'$1').replace(/~\{([^}%]+)(?:%([^}]+))?\}/g,(_,time,unit)=>[time,unit].filter(Boolean).join(' '));
  return text.split(/\n+/).map(x=>x.trim()).filter(Boolean).join('\n\n');
 }
+function cleanRecipeText(value){return String(value??'').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/<br\s*\/?>/gi,'\n').replace(/<\/(?:p|li|div)>/gi,'\n').replace(/<[^>]*>/g,' ').replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').trim()}
+function recipeStepItems(meal){let text=cleanRecipeText(mealSteps(meal));if(!text)return[];text=text.replace(/(?:^|\s)(\d{1,2})[.)]\s+/g,'\n$1. ');return text.split(/\n+/).map(step=>cleanRecipeText(step).replace(/^(?:\d{1,2}[.)]\s*|[-•]\s*)/,'').trim()).filter(Boolean)}
 function cooklangMeals(rows){return (rows||[]).map(r=>({_provider:'cooklang',_cooklangId:r.id,_loaded:false,strMeal:r.title||'Rezept',strMealThumb:r.image_url||'',strCategory:Array.isArray(r.tags)?r.tags.join(', '):'',strArea:r.locale||'',strSource:r.source_url||'',strSummary:r.summary||'',cooklangTags:r.tags||[]}))}
 function renderInspirationCards(items,append=false){
  const box=$('inspirationResults');if(!append)box.innerHTML='';const offset=append?box.children.length:0;
@@ -196,7 +198,10 @@ async function searchInspiration(){
 async function showInspirationDetail(i){
  let m=inspirationCache[i];if(!m)return;const target=$('inspiration-detail-'+i);target.classList.remove('hidden');target.innerHTML='<p class="hint">Rezeptdetails werden geladen …</p>';
  try{m=await loadInspirationRecipe(m)}catch(e){target.innerHTML=`<p class="hint">${esc(e.message||'Die Rezeptdetails sind gerade nicht erreichbar.')}</p>${m.strSource?`<p><a href="${esc(m.strSource)}" target="_blank" rel="noopener noreferrer">Originalquelle öffnen ↗</a></p><p class="hint">Du kannst den Rezepttext dort kopieren und über „Copy & Paste“ importieren.</p>`:''}`;return}
- target.innerHTML=`<h4>Zutaten</h4><pre>${esc(mealIngredients(m)||'Keine Angaben verfügbar.')}</pre><h4>Zubereitung</h4><pre>${esc(mealSteps(m)||'Keine Angaben verfügbar.')}</pre>${m.strSource?`<p><a href="${esc(m.strSource)}" target="_blank" rel="noopener noreferrer">Originalquelle öffnen ↗</a></p>`:''}`;
+ const ingredients=mealIngredients(m).split(/\n+/).map(item=>cleanRecipeText(item).replace(/^[-•]\s*/, '')).filter(Boolean),steps=recipeStepItems(m);
+ const meta=[m._source,m.strCategory,m.strArea,m.total_time_minutes?m.total_time_minutes+' Min.':'',m.servings?m.servings+' Portionen':''].filter(Boolean);
+ const image=/^https?:\/\//i.test(m.strMealThumb||'')?`<img class="inspiration-recipe-image" src="${esc(m.strMealThumb)}" alt="${esc(m.strMeal||'Rezeptbild')}" onerror="imageFallback(this)">`:'';
+ target.innerHTML=`${image}${meta.length?`<div class="inspiration-recipe-meta">${meta.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}${m.strSummary?`<p class="inspiration-recipe-summary">${esc(cleanRecipeText(m.strSummary))}</p>`:''}<section class="inspiration-recipe-section"><h4>🥕 Zutaten</h4>${ingredients.length?`<ul>${ingredients.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p class="hint">Keine Zutatenangaben verfügbar.</p>'}</section><section class="inspiration-recipe-section"><h4>🔥 Zubereitung</h4>${steps.length?`<ol>${steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:'<p class="hint">Keine Zubereitungsschritte verfügbar.</p>'}</section>${m.strSource?`<p><a href="${esc(m.strSource)}" target="_blank" rel="noopener noreferrer">Originalquelle öffnen ↗</a></p>`:''}`;
 }
 async function addInspirationRecipe(i){
  let m=inspirationCache[i];if(!m)return;
